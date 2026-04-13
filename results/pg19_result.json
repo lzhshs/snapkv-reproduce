@@ -1,0 +1,36 @@
+{
+  "dataset": "pg19",
+  "max_tokens": 16384,
+  "dense": {
+    "ppl": 31.42487907409668,
+    "total_tokens": 16384,
+    "time_seconds": 27.0,
+    "tokens_per_second": 606.8
+  },
+  "snapkv": {
+    "ppl": 31.424991607666016,
+    "total_tokens": 16383,
+    "time_seconds": 35.55,
+    "tokens_per_second": 460.8,
+    "kv_budget": 544
+  },
+  "decode_ppl": {
+    "dense": {
+      "ppl": 24.321504592895508,
+      "context_kv_len": 1152,
+      "num_continuation_tokens": 128,
+      "time_seconds": 0.42
+    },
+    "snapkv": {
+      "ppl": 24.098695755004883,
+      "context_kv_len": 672,
+      "num_continuation_tokens": 128,
+      "time_seconds": 0.37
+    }
+  },
+  "snapkv_config": {
+    "max_capacity": 512,
+    "window_size": 32,
+    "kernel_size": 5
+  }
+}

@@ -154,10 +154,10 @@ def main():
         # 跑完整实验矩阵
         all_results = []
         configs = [
-            ("wikitext", 0),     # 完整 wikitext test set
-            ("pg19", 16384),     # pg19 取 16k tokens
+            ("wikitext", 16384),  # wikitext 取 16k tokens
+            ("pg19", 16384),      # pg19 取 16k tokens
         ]
-        capacities = [64, 128, 256]
+        capacities = [64, 128, 256, 512]
 
         for dataset, max_tokens in configs:
             for cap in capacities:

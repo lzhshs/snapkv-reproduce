@@ -28,9 +28,10 @@ def load_data(dataset_name: str, tokenizer, max_tokens: int = 0) -> torch.Tensor
         dataset = load_dataset("Salesforce/wikitext", "wikitext-2-raw-v1", split="test")
         text = "\n\n".join(dataset["text"])
     elif dataset_name == "pg19":
-        dataset = load_dataset("deepmind/pg19", split="test")
         # pg-19 是超长文本，取第一条即可（作业要求：可取单一 sample）
-        text = dataset[0]["text"]
+        # 使用 streaming 模式避免下载整个数据集
+        dataset = load_dataset("emozilla/pg19", split="test", streaming=True)
+        text = next(iter(dataset))["text"]
     else:
         raise ValueError(f"Unknown dataset: {dataset_name}")
 
