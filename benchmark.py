@@ -1,10 +1,9 @@
 """
-加速指标测试：TTFT, TPOT, Throughput
+Speed benchmark: measure TTFT, TPOT, and throughput for dense vs SnapKV inference.
 
-指标解释：
-- TTFT (Time To First Token): 从输入到生成第一个 token 的时间，即 prefill 阶段耗时
-- TPOT (Time Per Output Token): 生成阶段平均每个 token 的耗时
-- Throughput: 每秒生成的 token 数（= 1 / TPOT）
+- TTFT (Time To First Token): prefill latency
+- TPOT (Time Per Output Token): average decode latency per token
+- Throughput: tokens generated per second
 """
 
 import argparse
@@ -22,26 +21,18 @@ def benchmark_generation(
     window_size: int = 32, max_capacity: int = 128, kernel_size: int = 5,
     warmup: int = 1,
 ) -> dict:
-    """
-    测量生成任务的 TTFT 和 TPOT。
-
-    流程：
-    1. Prefill: 处理完整 input_ids → 得到 KV Cache + 第一个生成 token
-       TTFT = prefill 耗时
-    2. Decode: 逐个生成 num_generate 个 token
-       TPOT = 总 decode 时间 / num_generate
-    """
+    """Measure TTFT and TPOT for a prefill + decode run."""
     model.eval()
     model.to(device)
 
     context = input_ids.to(device)
 
-    # Warmup（避免首次推理的额外开销影响测量）
+    # Warmup to avoid cold-start overhead
     for _ in range(warmup):
         with torch.no_grad():
             _ = model(context[:, :64], use_cache=False)
 
-    # === Prefill (TTFT) ===
+    # Prefill (TTFT)
     torch.mps.synchronize() if device == "mps" else None
     t0 = time.perf_counter()
 
@@ -53,18 +44,18 @@ def benchmark_generation(
             outputs = model(input_ids=context, use_cache=True)
             past = outputs.past_key_values
 
-    # 取 prefill 的最后一个 logit 作为第一个生成 token
     next_token = outputs.logits[:, -1, :].argmax(dim=-1, keepdim=True)
 
     torch.mps.synchronize() if device == "mps" else None
     ttft = time.perf_counter() - t0
 
-    # === Decode (TPOT) ===
+    # Decode (TPOT)
     generated_tokens = [next_token]
 
-    # 对 SnapKV，需要传正确的 position_ids
+    # SnapKV needs explicit position_ids since the cache is shorter than
+    # the actual sequence length
     if method == "snapkv":
-        pos_offset = context.shape[1]  # continuation 从原始位置开始
+        pos_offset = context.shape[1]
     else:
         pos_offset = None
 
@@ -94,11 +85,10 @@ def benchmark_generation(
     torch.mps.synchronize() if device == "mps" else None
     decode_time = time.perf_counter() - t1
 
-    num_decoded = num_generate - 1  # 第一个 token 在 prefill 时就出来了
-    tpot = (decode_time / num_decoded * 1000) if num_decoded > 0 else 0  # ms
+    num_decoded = num_generate - 1
+    tpot = (decode_time / num_decoded * 1000) if num_decoded > 0 else 0
     throughput = num_decoded / decode_time if decode_time > 0 else 0
 
-    # KV Cache 大小
     if isinstance(past, DynamicCache):
         kv_len = past.layers[0].keys.shape[2]
     else:
@@ -135,23 +125,22 @@ def main():
         "EleutherAI/pythia-70m", attn_implementation="eager"
     )
 
-    # 加载数据，截取 context
     input_ids = load_data(args.dataset, tokenizer, max_tokens=args.context_len + 256)
     context = input_ids[:, :args.context_len]
     print(f"Context: {context.shape[1]} tokens, Generate: {args.num_generate} tokens\n")
 
-    # === Dense ===
+    # Dense
     print("Benchmarking Dense...")
     dense = benchmark_generation(
         model, context, args.num_generate, args.device, method="dense",
     )
 
-    # === SnapKV (multiple capacities) ===
+    # SnapKV with multiple capacities
     capacities = [64, 128, 256, 512]
     snap_results = []
     for cap in capacities:
         if cap + args.window_size >= args.context_len:
-            continue  # 不需要压缩
+            continue
         print(f"Benchmarking SnapKV (cap={cap})...")
         r = benchmark_generation(
             model, context, args.num_generate, args.device,
@@ -162,7 +151,7 @@ def main():
         r["max_capacity"] = cap
         snap_results.append(r)
 
-    # === 打印结果 ===
+    # Print results
     print(f"\n{'='*70}")
     print(f"Speed Benchmark Results (context={args.context_len}, generate={args.num_generate})")
     print(f"{'='*70}")
@@ -175,7 +164,7 @@ def main():
         print(f"{name:<25} {r['ttft_ms']:>10.1f} {r['tpot_ms']:>10.2f} "
               f"{r['throughput_tok_s']:>10.1f}/s {r['kv_cache_len']:>10}")
 
-    # 保存
+    # Save
     import json, os
     os.makedirs("results", exist_ok=True)
     out = {"dense": dense, "snapkv": snap_results, "args": vars(args)}

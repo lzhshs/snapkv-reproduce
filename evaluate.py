@@ -1,17 +1,10 @@
 """
-统一评测脚本：对比 Dense Baseline 和 SnapKV 的 PPL 及推理速度。
+Unified evaluation: compare Dense baseline vs SnapKV on PPL and inference speed.
 
-用法:
-    # 在 wikitext 上对比 dense 和 snapkv
+Usage:
     python evaluate.py --dataset wikitext --max-tokens 8192
-
-    # 在 pg19 上测试
     python evaluate.py --dataset pg19 --max-tokens 8192
-
-    # 调整 SnapKV 的压缩预算
     python evaluate.py --dataset wikitext --max-tokens 8192 --max-capacity 64
-
-    # 跑所有实验并保存结果
     python evaluate.py --run-all
 """
 
@@ -22,7 +15,6 @@ import time
 import torch
 from transformers import AutoTokenizer, GPTNeoXForCausalLM
 
-# 复用 baseline 里的数据加载和 PPL 评测
 from baseline import load_data, evaluate_ppl
 from snapkv import evaluate_ppl_snapkv, evaluate_decode_ppl
 
@@ -31,7 +23,7 @@ def run_experiment(
     model, tokenizer, dataset_name, max_tokens, stride, device,
     max_capacity, window_size, kernel_size
 ):
-    """运行一组对比实验（dense vs snapkv）"""
+    """Run a full dense vs snapkv comparison."""
 
     print(f"\n{'='*60}")
     print(f"Dataset: {dataset_name} | Max tokens: {max_tokens}")
@@ -39,14 +31,14 @@ def run_experiment(
 
     input_ids = load_data(dataset_name, tokenizer, max_tokens=max_tokens)
 
-    # --- Dense Baseline ---
+    # Dense baseline
     print("\n--- Dense Baseline ---")
     dense_results = evaluate_ppl(model, input_ids, stride=stride, device=device)
     print(f"  PPL: {dense_results['ppl']:.2f}")
     print(f"  Time: {dense_results['time_seconds']}s")
     print(f"  Throughput: {dense_results['tokens_per_second']} tok/s")
 
-    # --- SnapKV (sliding window PPL) ---
+    # SnapKV (sliding window PPL)
     print(f"\n--- SnapKV (capacity={max_capacity}, window={window_size}) ---")
     snapkv_results = evaluate_ppl_snapkv(
         model, input_ids,
@@ -61,10 +53,10 @@ def run_experiment(
     print(f"  Throughput: {snapkv_results['tokens_per_second']} tok/s")
     print(f"  KV budget: {snapkv_results['kv_budget']} tokens per layer")
 
-    # --- Decode PPL (真正体现 SnapKV 压缩效果) ---
+    # Continuation PPL (shows actual impact of compression)
     actual_len = input_ids.shape[1]
     context_len = min(1024, actual_len - 200)
-    decode_tokens = min(actual_len - context_len, 128)  # decode 最多 128 个 token
+    decode_tokens = min(actual_len - context_len, 128)
     decode_results = None
     if context_len > window_size + max_capacity and decode_tokens > 10:
         decode_input = input_ids[:, :context_len + decode_tokens]
@@ -93,7 +85,7 @@ def run_experiment(
 
 
 def print_comparison(result):
-    """打印对比表格"""
+    """Print a comparison table."""
     dense = result["dense"]
     snap = result["snapkv"]
 
@@ -114,7 +106,7 @@ def print_comparison(result):
 
     if result.get("decode_ppl"):
         dp = result["decode_ppl"]
-        print(f"\n[Continuation PPL — KV Cache 压缩的真实影响]")
+        print(f"\n[Continuation PPL]")
         print(f"{'Metric':<20} {'Dense':>12} {'SnapKV':>12} {'Diff':>12}")
         print(f"{'-'*56}")
         print(f"{'PPL':<20} {dp['dense']['ppl']:>12.2f} {dp['snapkv']['ppl']:>12.2f} "
@@ -151,11 +143,10 @@ def main():
     os.makedirs("results", exist_ok=True)
 
     if args.run_all:
-        # 跑完整实验矩阵
         all_results = []
         configs = [
-            ("wikitext", 16384),  # wikitext 取 16k tokens
-            ("pg19", 16384),      # pg19 取 16k tokens
+            ("wikitext", 16384),
+            ("pg19", 16384),
         ]
         capacities = [64, 128, 256, 512]
 
@@ -168,14 +159,12 @@ def main():
                 print_comparison(result)
                 all_results.append(result)
 
-        # 保存结果
         out_path = "results/all_results.json"
         with open(out_path, "w") as f:
             json.dump(all_results, f, indent=2)
         print(f"\nAll results saved to {out_path}")
 
     else:
-        # 单次实验
         result = run_experiment(
             model, tokenizer, args.dataset, args.max_tokens, args.stride, args.device,
             max_capacity=args.max_capacity, window_size=args.window_size,
