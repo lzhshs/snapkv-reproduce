@@ -1,0 +1,36 @@
+{
+  "dataset": "wikitext",
+  "max_tokens": 4096,
+  "dense": {
+    "ppl": 36.39802932739258,
+    "total_tokens": 4096,
+    "time_seconds": 2.37,
+    "tokens_per_second": 1727.2
+  },
+  "snapkv": {
+    "ppl": 36.399112701416016,
+    "total_tokens": 4095,
+    "time_seconds": 3.15,
+    "tokens_per_second": 1301.3,
+    "kv_budget": 160
+  },
+  "decode_ppl": {
+    "dense": {
+      "ppl": 18.146211624145508,
+      "context_kv_len": 1152,
+      "num_continuation_tokens": 128,
+      "time_seconds": 0.2
+    },
+    "snapkv": {
+      "ppl": 62.0692138671875,
+      "context_kv_len": 288,
+      "num_continuation_tokens": 128,
+      "time_seconds": 0.2
+    }
+  },
+  "snapkv_config": {
+    "max_capacity": 128,
+    "window_size": 32,
+    "kernel_size": 5
+  }
+}
