@@ -74,7 +74,8 @@ python evaluate.py --dataset wikitext --max-tokens 8192 \
 ```
 ├── baseline.py      # Dense (full KV cache) PPL evaluation
 ├── snapkv.py        # SnapKV algorithm implementation
-├── evaluate.py      # Unified evaluation script
+├── evaluate.py      # Unified PPL evaluation (dense vs SnapKV)
+├── benchmark.py     # Speed benchmark (TTFT, TPOT, throughput)
 ├── results/         # Experiment results (JSON)
 └── README.md
 ```
@@ -121,6 +122,24 @@ This measures the real impact of KV cache compression: given a 1024-token contex
 | SnapKV (cap=512) | 24.10 | 544 | 1.9x |
 
 pg-19 shows near-lossless compression even at 10.7x ratio, because book text has high redundancy and SnapKV accurately identifies the key positions.
+
+### Speed Benchmark (context=1024, generate=128 tokens)
+
+```bash
+python benchmark.py --context-len 1024 --num-generate 128
+```
+
+| Method | TTFT (ms) | TPOT (ms) | Throughput (tok/s) | KV Cache Size |
+|--------|-----------|-----------|-------------------|---------------|
+| Dense | 161.1 | 4.95 | 202.2 | 1151 |
+| SnapKV (cap=64) | 169.3 | **3.69** | **271.3** | 223 |
+| SnapKV (cap=128) | 164.9 | 3.99 | 250.7 | 287 |
+| SnapKV (cap=256) | 175.0 | 4.09 | 244.6 | 415 |
+| SnapKV (cap=512) | 159.3 | 4.12 | 242.6 | 671 |
+
+- **TTFT** (Time To First Token): Prefill time. SnapKV adds slight overhead for attention collection.
+- **TPOT** (Time Per Output Token): Decode time per token. SnapKV reduces this by shrinking the KV cache that attention must attend to. Cap=64 achieves **25% reduction** (4.95ms → 3.69ms).
+- **Throughput**: Tokens generated per second. Cap=64 achieves **34% improvement** (202 → 271 tok/s).
 
 ### KV Cache Size Comparison
 

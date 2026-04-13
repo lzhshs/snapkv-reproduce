@@ -1,0 +1,67 @@
+{
+  "dense": {
+    "method": "dense",
+    "context_len": 1024,
+    "num_generated": 128,
+    "ttft_ms": 161.07,
+    "tpot_ms": 4.95,
+    "throughput_tok_s": 202.2,
+    "decode_time_s": 0.628,
+    "kv_cache_len": 1151
+  },
+  "snapkv": [
+    {
+      "method": "snapkv",
+      "context_len": 1024,
+      "num_generated": 128,
+      "ttft_ms": 169.29,
+      "tpot_ms": 3.69,
+      "throughput_tok_s": 271.3,
+      "decode_time_s": 0.468,
+      "kv_cache_len": 223,
+      "max_capacity": 64
+    },
+    {
+      "method": "snapkv",
+      "context_len": 1024,
+      "num_generated": 128,
+      "ttft_ms": 164.92,
+      "tpot_ms": 3.99,
+      "throughput_tok_s": 250.7,
+      "decode_time_s": 0.507,
+      "kv_cache_len": 287,
+      "max_capacity": 128
+    },
+    {
+      "method": "snapkv",
+      "context_len": 1024,
+      "num_generated": 128,
+      "ttft_ms": 175.02,
+      "tpot_ms": 4.09,
+      "throughput_tok_s": 244.6,
+      "decode_time_s": 0.519,
+      "kv_cache_len": 415,
+      "max_capacity": 256
+    },
+    {
+      "method": "snapkv",
+      "context_len": 1024,
+      "num_generated": 128,
+      "ttft_ms": 159.35,
+      "tpot_ms": 4.12,
+      "throughput_tok_s": 242.6,
+      "decode_time_s": 0.523,
+      "kv_cache_len": 671,
+      "max_capacity": 512
+    }
+  ],
+  "args": {
+    "dataset": "wikitext",
+    "context_len": 1024,
+    "num_generate": 128,
+    "device": "cpu",
+    "max_capacity": 128,
+    "window_size": 32,
+    "kernel_size": 5
+  }
+}
